@@ -27,10 +27,10 @@ if node['cluster']['node_type'] == 'HeadNode'
     user 'root'
     group 'root'
     code <<-EOH
-      # rsync applies the mode and owner of the backup directory to /home: keep the ones set when mounting /home
-      chmod --reference=/home #{node['cluster']['exec_tmp_dir']}/home
-      chown --reference=/home #{node['cluster']['exec_tmp_dir']}/home
-      rsync -a --ignore-existing #{node['cluster']['exec_tmp_dir']}/home/ /home
+      # Copy what is inside the backup into /home, not the backup directory itself, so that /home keeps the mode and
+      # owner set when mounting it. They cannot be read back from /home and applied to the backup directory first: right
+      # after the mode of a shared /home changes, the NFS client can still return the previous one.
+      find #{node['cluster']['exec_tmp_dir']}/home -mindepth 1 -maxdepth 1 -exec rsync -a --ignore-existing {} /home/ \\;
       diff_output=$(diff -r #{node['cluster']['exec_tmp_dir']}/home/ /home)
       if [[ $diff_output != *"Only in #{node['cluster']['exec_tmp_dir']}/home"* ]]; then
         echo "Data integrity check succeeded, removing temporary directory #{node['cluster']['exec_tmp_dir']}/home"
